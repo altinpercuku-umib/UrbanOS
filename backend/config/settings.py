@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     # UrbanOS applications
     "accounts",
     "businesses",
+    "crm",
 ]
 
 MIDDLEWARE = [
