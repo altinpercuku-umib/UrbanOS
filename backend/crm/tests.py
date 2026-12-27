@@ -262,6 +262,68 @@ class LeadAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
+    def test_employee_cannot_change_created_by(self):
+        another_employee = User.objects.create_user(
+            username="another_employee",
+            password="testpassword123",
+            role=User.Role.EMPLOYEE,
+            approval_status=User.ApprovalStatus.APPROVED,
+        )
+
+        response = self.client.patch(
+            reverse("lead-detail", args=[self.lead.id]),
+            {
+                "created_by": another_employee.id,
+                "first_name": "Updated",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.lead.refresh_from_db()
+
+        self.assertEqual(self.lead.created_by, self.employee)
+        self.assertEqual(self.lead.first_name, "Updated")
+
+    def test_employee_cannot_delete_lead(self):
+        response = self.client.delete(
+            reverse("lead-detail", args=[self.lead.id])
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        self.assertTrue(
+            Lead.objects.filter(id=self.lead.id).exists()
+        )
+
+
+    def test_admin_can_delete_lead(self):
+        admin = User.objects.create_user(
+            username="api_admin",
+            password="testpassword123",
+            role=User.Role.ADMIN,
+            approval_status=User.ApprovalStatus.APPROVED,
+        )
+
+        self.client.force_authenticate(user=admin)
+
+        response = self.client.delete(
+            reverse("lead-detail", args=[self.lead.id])
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_204_NO_CONTENT,
+        )
+
+        self.assertFalse(
+            Lead.objects.filter(id=self.lead.id).exists()
+        )
+
     def test_employee_can_create_lead(self):
         data = {
             "first_name": "Besnik",

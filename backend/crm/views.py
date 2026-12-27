@@ -3,12 +3,12 @@ from rest_framework.permissions import IsAuthenticated
 
 from .models import Lead
 from .serializers import LeadSerializer
-from .permissions import IsApprovedStaff
+from .permissions import CanManageLeads 
 
 
 class LeadViewSet(ModelViewSet):
     serializer_class = LeadSerializer
-    permission_classes = [IsAuthenticated, IsApprovedStaff]
+    permission_classes = [IsAuthenticated, CanManageLeads]
 
     queryset = Lead.objects.select_related(
         "assigned_to",
