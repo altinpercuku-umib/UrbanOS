@@ -6,6 +6,11 @@ from accounts.models import User
 from businesses.models import Business
 from .models import Contact, Lead
 
+from rest_framework.test import APITestCase
+from rest_framework import status
+from django.urls import reverse
+from accounts.models import User
+
 
 class ContactTests(TestCase):
 
@@ -230,3 +235,75 @@ class LeadConversionTests(TestCase):
             )
 
         self.assertEqual(Contact.objects.count(), 1)
+
+
+class LeadAPITests(APITestCase):
+
+    def setUp(self):
+        self.employee = User.objects.create_user(
+            username="api_employee",
+            password="testpassword123",
+            role=User.Role.EMPLOYEE,
+            approval_status=User.ApprovalStatus.APPROVED,
+        )
+
+        self.client.force_authenticate(user=self.employee)
+
+        self.lead = Lead.objects.create(
+            first_name="Arber",
+            last_name="Krasniqi",
+            company_name="Test Company",
+            status=Lead.Status.NEW,
+            created_by=self.employee,
+        )
+
+    def test_employee_can_list_leads(self):
+        response = self.client.get(reverse("lead-list"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_employee_can_create_lead(self):
+        data = {
+            "first_name": "Besnik",
+            "last_name": "Hoxha",
+            "email": "besnik@example.com",
+            "company_name": "New Company",
+        }
+
+        response = self.client.post(
+            reverse("lead-list"),
+            data,
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Lead.objects.count(), 2)
+
+        new_lead = Lead.objects.get(first_name="Besnik")
+        self.assertEqual(new_lead.created_by, self.employee)
+
+    def test_employee_can_update_lead(self):
+        response = self.client.patch(
+            reverse("lead-detail", args=[self.lead.id]),
+            {"status": Lead.Status.CONTACTED},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.status, Lead.Status.CONTACTED)
+
+    def test_client_cannot_access_leads(self):
+        client_user = User.objects.create_user(
+            username="api_client",
+            password="testpassword123",
+            role=User.Role.CLIENT,
+            approval_status=User.ApprovalStatus.APPROVED,
+        )
+
+        self.client.force_authenticate(user=client_user)
+
+        response = self.client.get(reverse("lead-list"))
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
