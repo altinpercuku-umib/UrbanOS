@@ -127,3 +127,25 @@ class BusinessAssignmentTests(TestCase):
 
         with self.assertRaises(ValidationError):
             assignment.full_clean()
+
+
+class BusinessCreatorTests(TestCase):
+    def test_business_records_its_creator(self):
+        admin = User.objects.create_user(
+            username="businesscreator",
+            password="testpassword123",
+            role=User.Role.ADMIN,
+        )
+
+        business = Business.objects.create(
+            name="Creator Tracking Test",
+            created_by=admin,
+        )
+
+        # Check that the business points to the correct user.
+        self.assertEqual(business.created_by, admin)
+
+        # Check that the reverse relationship works.
+        self.assertTrue(
+            admin.created_businesses.filter(id=business.id).exists()
+        )

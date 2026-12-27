@@ -1,6 +1,4 @@
-
 from django.contrib import admin
-
 from .models import Business, BusinessMembership, BusinessAssignment
 
 
@@ -24,60 +22,29 @@ class BusinessAdmin(admin.ModelAdmin):
         "city",
         "country",
         "status",
+        "created_by",
         "created_at",
     )
-
-    list_filter = (
-        "status",
-        "industry",
-        "country",
-    )
-
+    list_filter = ("status", "industry", "country")
     search_fields = (
         "name",
         "registration_number",
         "tax_number",
         "email",
+        "created_by__username",
     )
-
-    readonly_fields = (
-        "created_at",
-        "updated_at",
-    )
-
-    inlines = [
-        BusinessMembershipInline,
-        BusinessAssignmentInline,
-    ]
+    readonly_fields = ("created_at", "updated_at")
+    inlines = [BusinessMembershipInline, BusinessAssignmentInline]
 
 
 @admin.register(BusinessMembership)
 class BusinessMembershipAdmin(admin.ModelAdmin):
-    list_display = (
-        "business",
-        "user",
-        "role",
-        "created_at",
-    )
-
+    list_display = ("business", "user", "role", "created_at")
     list_filter = ("role",)
-    search_fields = (
-        "business__name",
-        "user__username",
-        "user__email",
-    )
+    search_fields = ("business__name", "user__username", "user__email")
 
 
 @admin.register(BusinessAssignment)
 class BusinessAssignmentAdmin(admin.ModelAdmin):
-    list_display = (
-        "business",
-        "employee",
-        "assigned_by",
-        "assigned_at",
-    )
-
-    search_fields = (
-        "business__name",
-        "employee__username",
-    )
+    list_display = ("business", "employee", "assigned_by", "assigned_at")
+    search_fields = ("business__name", "employee__username")
