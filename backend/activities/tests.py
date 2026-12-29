@@ -189,7 +189,20 @@ class ActivityAPITests(APITestCase):
 
         self.list_url = reverse("activity-list")
 
+    def test_employee_cannot_assign_activity_to_client(self):
+        self.client.force_authenticate(user=self.employee)
 
+        data = {
+            "title": "Invalid assignment",
+            "activity_type": "TASK",
+            "business": self.business.id,
+            "assigned_to": self.client_user.id,
+        }
+
+        response = self.client.post(self.list_url, data, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Activity.objects.count(), 0)
     def test_employee_cannot_assign_activity_to_client(self):
         self.client.force_authenticate(user=self.employee)
 
