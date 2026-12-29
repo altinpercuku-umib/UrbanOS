@@ -5,6 +5,9 @@ from django.core.exceptions import ValidationError
 from accounts.models import User
 from .models import Business, BusinessMembership, BusinessAssignment
 
+from rest_framework.test import APITestCase
+from rest_framework import status
+from django.urls import reverse
 
 class BusinessMembershipTests(TestCase):
 
@@ -149,3 +152,110 @@ class BusinessCreatorTests(TestCase):
         self.assertTrue(
             admin.created_businesses.filter(id=business.id).exists()
         )
+
+
+class BusinessAPITests(APITestCase):
+
+    def setUp(self):
+        self.employee = User.objects.create_user(
+            username="business_api_employee",
+            password="testpassword123",
+            role=User.Role.EMPLOYEE,
+            approval_status=User.ApprovalStatus.APPROVED,
+        )
+
+        self.admin = User.objects.create_user(
+            username="business_api_admin",
+            password="testpassword123",
+            role=User.Role.ADMIN,
+            approval_status=User.ApprovalStatus.APPROVED,
+        )
+
+        self.client_user = User.objects.create_user(
+            username="business_api_client",
+            password="testpassword123",
+            role=User.Role.CLIENT,
+            approval_status=User.ApprovalStatus.APPROVED,
+        )
+
+        self.business = Business.objects.create(
+            name="Existing Business",
+            created_by=self.employee,
+        )
+
+        self.url = reverse("business-list")
+
+    def test_employee_can_list_businesses(self):
+        self.client.force_authenticate(user=self.employee)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_employee_can_create_business(self):
+        self.client.force_authenticate(user=self.employee)
+
+        data = {
+            "name": "New Business",
+            "industry": "Technology",
+            "city": "Mitrovica",
+            "country": "Kosovo",
+            "email": "hello@example.com",
+            "status": "PROSPECT",
+        }
+
+        response = self.client.post(self.url, data, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        business = Business.objects.get(name="New Business")
+        self.assertEqual(business.created_by, self.employee)
+
+    def test_client_cannot_access_businesses(self):
+        self.client.force_authenticate(user=self.client_user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_employee_cannot_delete_business(self):
+        self.client.force_authenticate(user=self.employee)
+
+        response = self.client.delete(
+            reverse("business-detail", kwargs={"pk": self.business.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_admin_can_delete_business(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.delete(
+            reverse("business-detail", kwargs={"pk": self.business.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_employee_cannot_spoof_created_by(self):
+        another_employee = User.objects.create_user(
+            username="another_business_employee",
+            password="testpassword123",
+            role=User.Role.EMPLOYEE,
+            approval_status=User.ApprovalStatus.APPROVED,
+        )
+
+        self.client.force_authenticate(user=self.employee)
+
+        response = self.client.post(
+            self.url,
+            {
+                "name": "Protected Business",
+                "created_by": another_employee.id,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        business = Business.objects.get(name="Protected Business")
+        self.assertEqual(business.created_by, self.employee)
